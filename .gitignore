@@ -1,2 +1,3 @@
-office-board/data/
+data/
 __pycache__/
+*.xlsx

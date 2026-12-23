@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사건 현황판</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #fff; --line: #e2e5e9; --text: #1d2125; --sub: #66707d; --faint: #9aa3ae;
+    --accent: #2563c9; --red: #d23c3c; --orange: #c46a00; --green: #23895a;
+    --s-card: #7c8696; --s-drafting: #d08a10; --s-saved: #2563c9; --s-paid: #0e8a9e; --s-ready: #7c4ddb; --s-filed: #23895a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px;
+         font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* 머리 */
+  header { background: #1f2a3a; color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 18px; height: 52px;
+           position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 17px; margin: 0; white-space: nowrap; }
+  nav { display: flex; gap: 2px; height: 100%; }
+  nav button { background: none; border: 0; color: #b9c3d1; padding: 0 16px; height: 100%; border-bottom: 3px solid transparent; font-weight: 600; }
+  nav button.on { color: #fff; border-bottom-color: #5b9bff; }
+  nav button .badge { background: #e54848; color: #fff; border-radius: 999px; font-size: 11px; padding: 1px 6px; margin-left: 4px; }
+  .hspace { flex: 1; }
+  .me { background: #2c3a4f; border: 1px solid #3c4d66; color: #fff; border-radius: 8px; padding: 6px 12px; white-space: nowrap; }
+  .me small { color: #9fb0c6; margin-left: 4px; }
+  .sync { font-size: 12px; color: #9fb0c6; white-space: nowrap; }
+  .sync.err { color: #ff8b8b; font-weight: 700; }
+
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 12px; white-space: nowrap; }
+  .btn:hover { background: #f1f3f6; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .btn.primary:hover { background: #1d52a8; }
+  .btn.danger { color: var(--red); border-color: #f0c9c9; }
+  .btn.small { padding: 4px 9px; font-size: 13px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* 도구 줄 */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; background: #fff; border-bottom: 1px solid var(--line); }
+  .toolbar input, .toolbar select { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: #fff; }
+  .datebox { display: flex; align-items: center; gap: 4px; }
+  .datebox .label { font-size: 17px; font-weight: 700; min-width: 150px; text-align: center; }
+  .deadline { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 5px 12px; background: #f8fafc; }
+  .deadline .t { font-size: 12px; color: var(--sub); }
+  .deadline .v { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .deadline.warn { border-color: #f1d3a1; background: #fff8eb; } .deadline.warn .v { color: var(--orange); }
+  .deadline.over { border-color: #f3c0c0; background: #fdf0f0; } .deadline.over .v { color: var(--red); }
+  .progress { min-width: 180px; }
+  .progress .bar { height: 8px; background: #e7eaee; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .progress .bar i { display: block; height: 100%; background: var(--green); }
+  .progress .txt { font-size: 12px; color: var(--sub); } .progress .txt b { color: var(--text); font-size: 14px; }
+  .chip { border-radius: 999px; padding: 4px 10px; font-size: 13px; border: 1px solid var(--line); background: #fafbfc; white-space: nowrap; }
+  .chip.red { color: var(--red); border-color: #f3c0c0; background: #fdf0f0; font-weight: 700; }
+  .chip.orange { color: var(--orange); border-color: #f1d3a1; background: #fff8eb; font-weight: 700; }
+  .chip.purple { color: #6236c4; border-color: #dccdfa; background: #f6f2ff; font-weight: 700; }
+
+  main { padding: 14px 18px 40px; }
+
+  /* 오늘 보드 */
+  .board { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 10px; align-items: start; }
+  .col { background: #e8ebef; border-radius: 10px; padding: 8px; min-height: 160px; }
+  .col.drop { outline: 2px dashed var(--accent); outline-offset: -2px; background: #e2eafa; }
+  .col-head { display: flex; align-items: center; gap: 6px; font-weight: 700; padding: 2px 4px 8px; }
+  .col-head .n { color: var(--sub); font-weight: 600; }
+  .col-head .who { margin-left: auto; font-size: 11px; color: var(--faint); font-weight: 500; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .cards { display: flex; flex-direction: column; gap: 7px; }
+  .card { background: #fff; border: 1px solid var(--line); border-left: 4px solid transparent; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+  .card:hover { border-color: #c4cfdf; }
+  .card.late { border-left-color: var(--orange); }
+  .card.urgent { border-left-color: var(--red); background: #fffafa; }
+  .card.dragging { opacity: .4; }
+  .card .top { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--sub); }
+  .card .time { font-weight: 800; color: var(--text); font-size: 13px; }
+  .card .client { font-weight: 700; font-size: 15px; margin: 3px 0 4px; word-break: break-all; white-space: pre-line; }
+  .kinds { display: flex; flex-wrap: wrap; gap: 3px; }
+  .kind { font-size: 11px; border-radius: 4px; padding: 1px 6px; background: #eef1f5; color: #3d4652; font-weight: 600; }
+  .kind.이전 { background: #e4edfc; color: #1d4f9f; } .kind.설정 { background: #fdeede; color: #9a4f00; }
+  .kind.말소 { background: #fde6e6; color: #a32b2b; }
+  .card .cancel { font-size: 12px; color: #a32b2b; margin-top: 4px; }
+  .card .warn { font-size: 11px; font-weight: 700; color: var(--orange); margin-top: 4px; }
+  .card.urgent .warn { color: var(--red); }
+  .card .foot { display: flex; align-items: center; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+  .tag { font-size: 11px; border-radius: 999px; padding: 1px 7px; border: 1px solid; white-space: nowrap; }
+  .tag.sales { color: #1d4f9f; border-color: #bcd0f2; }
+  .tag.inside { color: #6236c4; border-color: #d8c9f6; }
+  .tag.none { color: var(--faint); border-color: var(--line); }
+  .next { margin-left: auto; border: 1px solid var(--line); background: #f6f8fa; border-radius: 6px; font-size: 12px; padding: 2px 7px; font-weight: 700; color: #33404f; }
+  .next:hover { background: #e7eefb; border-color: #b9cdf0; color: var(--accent); }
+  .next:disabled { opacity: .5; cursor: not-allowed; }
+  .empty { color: var(--faint); font-size: 12px; padding: 6px 4px; }
+
+  /* 일정표 */
+  .day { background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+  .day-head { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: #f7f8fa; border-bottom: 1px solid var(--line); font-weight: 700; }
+  .day-head.today { background: #eaf1fe; }
+  .day-head .meta { font-weight: 500; color: var(--sub); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid #eef0f3; padding: 6px 8px; text-align: left; vertical-align: top; font-size: 13px; }
+  th { background: #fbfbfc; color: var(--sub); font-weight: 600; font-size: 12px; white-space: nowrap; }
+  tbody tr { cursor: pointer; } tbody tr:hover td { background: #f6f9ff; }
+  td.c { text-align: center; } td .line { white-space: nowrap; } td .line + .line { margin-top: 2px; }
+  td.addr { min-width: 220px; }
+  .stage { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+  /* 접수 */
+  .grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; align-items: start; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .panel h3 { margin: 0; padding: 10px 14px; font-size: 15px; border-bottom: 1px solid var(--line); background: #f7f8fa; display: flex; gap: 8px; align-items: center; }
+  .panel h4 { margin: 0; padding: 8px 14px; font-size: 13px; color: var(--sub); background: #fcfcfd; border-bottom: 1px solid #eef0f3; }
+  .rrow { display: flex; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid #eef0f3; }
+  .rrow .main { flex: 1; min-width: 0; cursor: pointer; }
+  .rrow .main b { font-size: 15px; }
+  .rrow .sub { color: var(--sub); font-size: 12px; margin-top: 2px; }
+  .rrow input { width: 110px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  .notice { background: #fff8eb; border: 1px solid #f1d3a1; color: #8a5200; border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; font-size: 13px; }
+
+  /* 창 */
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; justify-content: center; align-items: flex-start; padding: 4vh 14px; overflow: auto; z-index: 30; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; width: 760px; max-width: 100%; padding: 18px 20px; box-shadow: 0 20px 50px rgba(15,23,42,.3); }
+  .modal.narrow { width: 560px; }
+  .modal h2 { margin: 0 0 14px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .fgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 12px; }
+  .f { display: flex; flex-direction: column; gap: 4px; }
+  .f.w2 { grid-column: span 2; } .f.w4 { grid-column: span 4; }
+  .f label { font-size: 12px; color: var(--sub); font-weight: 700; }
+  .f input, .f select, .f textarea { border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; background: #fff; width: 100%; }
+  .f textarea { min-height: 64px; resize: vertical; }
+  .items { width: 100%; margin-top: 4px; }
+  .items td { border: 0; padding: 3px 4px 3px 0; }
+  .items input { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+  .items .x { border: 0; background: none; color: var(--faint); font-size: 16px; }
+  .items .x:hover { color: var(--red); }
+  .history { font-size: 12px; color: var(--sub); margin-top: 12px; max-height: 110px; overflow: auto; border-top: 1px solid var(--line); padding-top: 8px; }
+  .history div { padding: 1px 0; }
+  .mfoot { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+  .mfoot .info { margin-right: auto; font-size: 12px; color: var(--sub); }
+  .section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+  .section h3 { margin: 0 0 10px; font-size: 14px; }
+  .roles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .roles label { border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 14px; color: var(--text); font-weight: 500; }
+  .roles input { display: none; }
+  .roles label:has(input:checked) { border-color: var(--accent); background: #eaf1fe; color: var(--accent); font-weight: 700; }
+  .help { font-size: 12px; color: var(--sub); margin-top: 6px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #1d2125; color: #fff; padding: 10px 16px; border-radius: 8px; display: none; z-index: 40; max-width: 90vw; }
+  .toast.show { display: block; }
+
+  @media (max-width: 1300px) { .board { grid-template-columns: repeat(3, minmax(190px, 1fr)); } }
+  @media (max-width: 900px) { .board { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } .fgrid { grid-template-columns: 1fr 1fr; } .f.w4 { grid-column: span 2; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>사건 현황판</h1>
+  <nav id="nav">
+    <button data-view="today">오늘 현황</button>
+    <button data-view="schedule">일정표</button>
+    <button data-view="filing">접수</button>
+  </nav>
+  <div class="hspace"></div>
+  <span class="sync" id="sync">연결 중…</span>
+  <button class="btn primary" id="btnNew">+ 사건 등록</button>
+  <button class="me" id="btnMe">미설정</button>
+</header>
+
+<div class="toolbar" id="toolbar"></div>
+<main id="main"></main>
+
+<!-- 사건 창 -->
+<div class="modal-bg" id="caseModal">
+  <form class="modal" id="caseForm" autocomplete="off">
+    <h2><span id="cTitle">사건 등록</span><span class="stage" id="cStageNow"></span></h2>
+    <div class="fgrid">
+      <div class="f"><label>진행일 (잔금일)</label><input type="date" id="cDate"></div>
+      <div class="f"><label>시간</label><input id="cTime" placeholder="예: 11시, 10시30분" list="dlTime"></div>
+      <div class="f w2"><label>의뢰인 *</label><input id="cClient" required></div>
+      <div class="f w4"><label>물건지 주소</label><input id="cAddress"></div>
+      <div class="f"><label>등기소</label><input id="cRegistry" list="dlRegistry"></div>
+      <div class="f"><label>수임자 (영업 담당)</label><input id="cSales" list="dlSales"></div>
+      <div class="f"><label>내근 담당</label><input id="cInside" list="dlInside"></div>
+      <div class="f"><label>진행 단계</label><select id="cStage"></select></div>
+      <div class="f w4">
+        <label>등기 내용 (사건명 · 등기권리자 · 등기의무자)</label>
+        <table class="items"><tbody id="cItems"></tbody></table>
+        <div><button type="button" class="btn small" id="cAddItem">+ 등기 추가</button></div>
+      </div>
+      <div class="f w2"><label>말소</label><input id="cCancel" placeholder="예: 말소(1)-신한"></div>
+      <div class="f"><label>신말서류수령 / 비고</label><input id="cNote"></div>
+      <div class="f"><label>접수번호</label><input id="cReceipt"></div>
+    </div>
+    <div class="history" id="cHistory"></div>
+    <div class="mfoot">
+      <span class="info" id="cInfo"></span>
+      <button type="button" class="btn danger" id="cDelete">삭제</button>
+      <button type="button" class="btn" data-close>취소</button>
+      <button type="submit" class="btn primary">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- 내 정보 · 설정 창 -->
+<div class="modal-bg" id="setModal">
+  <div class="modal narrow">
+    <h2>내 정보 · 설정</h2>
+    <div class="f"><label>이 컴퓨터를 쓰는 사람 이름</label><input id="sName" list="dlAllStaff" placeholder="이름"></div>
+    <div class="f" style="margin-top:10px"><label>역할</label>
+      <div class="roles" id="sRoles">
+        <label><input type="radio" name="role" value="inside">내근직</label>
+        <label><input type="radio" name="role" value="clerk">접수사무원</label>
+        <label><input type="radio" name="role" value="sales">영업부</label>
+        <label><input type="radio" name="role" value="admin">관리자</label>
+      </div>
+      <div class="help">접수완료 처리는 '접수사무원'과 '관리자'만 할 수 있어요.</div>
+    </div>
+    <div class="section">
+      <h3>직원 명단 (쉼표로 구분)</h3>
+      <div class="f"><label>영업부 (수임자)</label><textarea id="sSales" style="min-height:48px"></textarea></div>
+      <div class="f" style="margin-top:8px"><label>내근직</label><input id="sInside"></div>
+      <div class="f" style="margin-top:8px"><label>접수사무원</label><input id="sClerk"></div>
+      <div class="f" style="margin-top:8px;max-width:160px"><label>등기소 마감 시간</label><input type="time" id="sDeadline"></div>
+    </div>
+    <div class="section">
+      <h3>엑셀 사건일정표 불러오기</h3>
+      <input type="file" id="sFile" accept=".xlsx">
+      <button class="btn small" id="sImport">불러오기</button>
+      <div class="help">기존 '사건일정표.xlsx'를 고르면 <b>이번 달 사건부터</b> 들어와요. 지난달 이전 사건은 불러오지 않아요.<br>
+        이미 있는 사건(같은 날짜·의뢰인·주소)은 건너뛰고, 오늘 이전 사건은 '접수완료', 오늘부터는 '서류작성' 단계로 들어와요.</div>
+      <div class="help" id="sImportResult"></div>
+    </div>
+    <div class="section">
+      <h3>월별 사건일정표 내보내기</h3>
+      <input type="month" id="sMonth" style="border:1px solid var(--line);border-radius:7px;padding:5px 8px">
+      <button class="btn small" id="sExport">엑셀용 파일(CSV) 받기</button>
+      <div class="help">한셀·엑셀에서 바로 열려요. 인쇄나 보관용으로 쓰세요.</div>
+    </div>
+    <div class="mfoot">
+      <span class="info"></span>
+      <button class="btn" data-close>닫기</button>
+      <button class="btn primary" id="sSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="dlTime"><option>9시30분</option><option>10시</option><option>10시30분</option><option>11시</option><option>11시30분</option><option>12시</option><option>1시</option><option>1시30분</option><option>2시</option><option>3시</option></datalist>
+<datalist id="dlKind"><option>이전</option><option>설정</option><option>타법설정</option><option>말소</option><option>카카오</option><option>변경</option><option>타법이전</option><option>부기등기</option><option>감액</option><option>지상권</option></datalist>
+<datalist id="dlRegistry"></datalist><datalist id="dlSales"></datalist><datalist id="dlInside"></datalist><datalist id="dlAllStaff"></datalist>
+<div class="toast" id="toast"></div>
+
+<script>
+const STAGES = [
+  { key: "card",     name: "카드접수", who: "영업→내근",   color: "var(--s-card)" },
+  { key: "drafting", name: "서류작성", who: "내근",       color: "var(--s-drafting)" },
+  { key: "saved",    name: "저장완료", who: "잔금 대기",   color: "var(--s-saved)" },
+  { key: "paid",     name: "잔금완료", who: "서류 도착",   color: "var(--s-paid)" },
+  { key: "ready",    name: "접수대기", who: "최종서류 완료", color: "var(--s-ready)" },
+  { key: "filed",    name: "접수완료", who: "접수사무원",  color: "var(--s-filed)" },
+];
+const SIDX = Object.fromEntries(STAGES.map((s, i) => [s.key, i]));
+const ROLE_NAMES = { inside: "내근직", clerk: "접수사무원", sales: "영업부", admin: "관리자" };
+
+let data = { rev: -1, cases: [], staff: { sales: [], inside: [], clerk: [] }, settings: { deadline: "18:00" } };
+let view = localStorage.getItem("cb.view") || "today";
+let me = localStorage.getItem("cb.me") || "";
+let role = localStorage.getItem("cb.role") || "";
+let day = todayStr();
+let filt = { q: "", sales: "", inside: "", registry: "" };
+let sched = { mode: "month", month: todayStr().slice(0, 7) };
+const archiveCache = {};  // 지난달 보관 사건 (읽기 전용)
+let editing = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const canFile = () => role === "clerk" || role === "admin";
+
+/* ---------- 날짜 · 시간 ---------- */
+function todayStr(d = new Date()) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function addDays(s, n) { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + n); return todayStr(d); }
+function dayLabel(s) {
+  const d = new Date(s + "T00:00:00");
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${"일월화수목금토"[d.getDay()]})`;
+}
+function timeMin(t) {
+  const m = /(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/.exec(t || "");
+  if (!m) return 9999;
+  let h = +m[1]; if (h <= 8) h += 12;  // 1시~8시는 오후
+  return h * 60 + (+m[2] || 0);
+}
+function nowMin() { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); }
+function deadlineMin() { const [h, m] = (data.settings.deadline || "18:00").split(":").map(Number); return h * 60 + m; }
+
+/* ---------- 서버 ---------- */
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const json = await res.json().catch(() => ({}));
+  if (json.cases) apply(json);
+  if (!res.ok) throw new Error(json.error || "저장하지 못했어요.");
+  return json;
+}
+async function poll() {
+  try {
+    const res = await fetch("/api/state?rev=" + data.rev, { cache: "no-store" });
+    const json = await res.json();
+    if (!json.same) apply(json);
+    setSync(true);
+  } catch { setSync(false); }
+}
+function apply(next) { if (next.rev === data.rev) return; data = next; render(); }
+function setSync(ok) {
+  const el = $("sync"), t = new Date();
+  el.className = "sync" + (ok ? "" : " err");
+  el.textContent = ok ? "실시간 연결 · " + String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0") : "메인 컴퓨터 연결 끊김";
+}
+function toast(msg) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("show"), 3800);
+}
+const save = (c, body) => api("PUT", "/api/cases/" + c.id, { ...body, base: c.updatedAt, by: me, role });
+
+/* ---------- 공통 조각 ---------- */
+function matches(c) {
+  if (filt.sales && c.sales !== filt.sales) return false;
+  if (filt.inside && (filt.inside === "__none" ? c.inside : c.inside !== filt.inside)) return false;
+  if (filt.registry && c.registry !== filt.registry) return false;
+  if (filt.q) {
+    const hay = [c.client, c.address, c.registry, c.sales, c.inside, c.cancel, c.note, c.receiptNo,
+      ...(c.items || []).flatMap((i) => [i.kind, i.holder, i.obligor])].join(" ").toLowerCase();
+    if (!hay.includes(filt.q.toLowerCase())) return false;
+  }
+  return true;
+}
+const byTime = (a, b) => timeMin(a.time) - timeMin(b.time) || (a.client || "").localeCompare(b.client || "");
+const kindsHTML = (c) => `<div class="kinds">${(c.items || []).map((i) => i.kind).filter(Boolean)
+  .map((k) => `<span class="kind ${esc(k.replace(/\s/g, ""))}">${esc(k)}</span>`).join("")}</div>`;
+const stageHTML = (key) => { const s = STAGES[SIDX[key]] || STAGES[0]; return `<span class="stage" style="color:${s.color}"><span class="dot" style="background:${s.color}"></span>${s.name}</span>`; };
+
+function warnOf(c) {
+  if (c.date !== todayStr() || c.stage === "filed") return null;
+  const now = nowMin(), t = timeMin(c.time);
+  if (now >= deadlineMin() - 60) return { cls: "urgent", text: "마감 임박 · 아직 접수 전" };
+  if (t !== 9999 && now > t + 30 && SIDX[c.stage] < SIDX.paid) return { cls: "late", text: "잔금 시간 지남 · 잔금완료 확인 필요" };
+  return null;
+}
+
+function cardHTML(c) {
+  const w = warnOf(c), i = SIDX[c.stage], next = STAGES[i + 1];
+  const blocked = next && next.key === "filed" && !canFile();
+  return `<div class="card ${w ? w.cls : ""}" draggable="true" data-id="${c.id}">
+    <div class="top"><span class="time">${esc(c.time) || "시간 미정"}</span><span>${esc(c.registry)}</span></div>
+    <div class="client">${esc(c.client)}</div>
+    ${kindsHTML(c)}
+    ${c.cancel ? `<div class="cancel">${esc(c.cancel)}</div>` : ""}
+    ${w ? `<div class="warn">${w.text}</div>` : ""}
+    <div class="foot">
+      ${c.sales ? `<span class="tag sales">${esc(c.sales)}</span>` : ""}
+      ${c.inside ? `<span class="tag inside">${esc(c.inside)}</span>` : `<span class="tag none">내근 미정</span>`}
+      ${next ? `<button class="next" data-next="${c.id}" ${blocked ? 'disabled title="접수완료는 접수사무원만 할 수 있어요"' : ""}>▶ ${next.name}</button>` : ""}
+    </div></div>`;
+}
+
+/* ---------- 그리기 ---------- */
+function render() {
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+  const waiting = data.cases.filter((c) => c.stage === "ready").length;
+  $("nav").querySelector('[data-view="filing"]').innerHTML = "접수" + (waiting ? `<span class="badge">${waiting}</span>` : "");
+  $("btnMe").innerHTML = me ? `${esc(me)}<small>${ROLE_NAMES[role] || "역할 미정"}</small>` : "내 정보 설정";
+  fillLists();
+  if (view === "schedule") renderSchedule(); else if (view === "filing") renderFiling(); else renderToday();
+}
+
+function fillLists() {
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const regs = uniq(data.cases.map((c) => c.registry));
+  const opts = (arr) => arr.map((v) => `<option value="${esc(v)}">`).join("");
+  $("dlRegistry").innerHTML = opts(regs);
+  $("dlSales").innerHTML = opts(uniq([...data.staff.sales, ...data.cases.map((c) => c.sales)]));
+  $("dlInside").innerHTML = opts(uniq(data.staff.inside));
+  $("dlAllStaff").innerHTML = opts(uniq([...data.staff.sales, ...data.staff.inside, ...data.staff.clerk]));
+}
+
+function filterControls() {
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const sel = (id, label, values, extra = "") => `<select data-f="${id}"><option value="">${label}</option>${values.map((v) =>
+    `<option ${filt[id] === v ? "selected" : ""}>${esc(v)}</option>`).join("")}${extra}</select>`;
+  return `<input type="search" data-f="q" placeholder="의뢰인·주소·은행 검색" value="${esc(filt.q)}" style="width:170px">
+    ${sel("sales", "수임자 전체", uniq([...data.staff.sales, ...data.cases.filter((c) => c.date === day).map((c) => c.sales)]))}
+    ${sel("inside", "내근 전체", uniq(data.staff.inside), `<option value="__none" ${filt.inside === "__none" ? "selected" : ""}>내근 미정</option>`)}
+    ${sel("registry", "등기소 전체", uniq(data.cases.map((c) => c.registry)))}`;
+}
+
+function renderToday() {
+  const all = data.cases.filter((c) => c.date === day);
+  const list = all.filter(matches).sort(byTime);
+  const filed = all.filter((c) => c.stage === "filed").length;
+  const isToday = day === todayStr();
+  let dl = "";
+  if (isToday) {
+    const left = deadlineMin() - nowMin();
+    const cls = left <= 0 ? "over" : left <= 90 ? "warn" : "";
+    const v = left <= 0 ? "마감됨" : `${Math.floor(left / 60)}시간 ${left % 60}분`;
+    dl = `<div class="deadline ${cls}"><div><div class="t">등기소 마감 ${esc(data.settings.deadline)}까지</div><div class="v">${v}</div></div></div>`;
+  }
+  const late = all.filter((c) => warnOf(c)?.cls === "late").length;
+  const ready = all.filter((c) => c.stage === "ready").length;
+  const paid = all.filter((c) => c.stage === "paid").length;
+  const noInside = all.filter((c) => !c.inside && c.stage !== "filed").length;
+  $("toolbar").innerHTML = `
+    <div class="datebox"><button class="btn small" data-day="-1">◀</button>
+      <span class="label">${dayLabel(day)}</span><button class="btn small" data-day="1">▶</button>
+      ${isToday ? "" : `<button class="btn small" data-day="0">오늘로</button>`}
+      <input type="date" id="dayPick" value="${day}" style="margin-left:4px"></div>
+    ${dl}
+    <div class="progress"><div class="txt">접수완료 <b>${filed}</b> / ${all.length}건</div><div class="bar"><i style="width:${all.length ? filed / all.length * 100 : 0}%"></i></div></div>
+    ${late ? `<span class="chip orange">잔금 확인 필요 ${late}</span>` : ""}
+    ${paid ? `<span class="chip">최종서류 작성 대기 ${paid}</span>` : ""}
+    ${ready ? `<span class="chip purple">접수 대기 ${ready}</span>` : ""}
+    ${noInside ? `<span class="chip red">내근 미정 ${noInside}</span>` : ""}
+    <span class="hspace"></span>${filterControls()}`;
+  const unscheduled = data.cases.filter((c) => !c.date && c.stage !== "filed").length;
+  $("main").innerHTML = (unscheduled ? `<div class="notice">일정이 정해지지 않은 사건카드가 <b>${unscheduled}건</b> 있어요. '일정표' 탭에서 진행일을 넣어 주세요.</div>` : "") +
+    `<div class="board">${STAGES.map((s) => {
+      const items = list.filter((c) => c.stage === s.key);
+      return `<section class="col" data-stage="${s.key}">
+        <div class="col-head"><span class="dot" style="background:${s.color}"></span>${s.name}<span class="n">${items.length}</span><span class="who">${s.who}</span></div>
+        <div class="cards">${items.map(cardHTML).join("") || `<div class="empty">없음</div>`}</div></section>`;
+    }).join("")}</div>`;
+}
+
+function renderSchedule() {
+  let from, to;
+  if (sched.mode === "week") {
+    const d = new Date(day + "T00:00:00"); const mon = addDays(day, -((d.getDay() + 6) % 7));
+    from = mon; to = addDays(mon, 6);
+  } else { from = sched.month + "-01"; to = sched.month + "-31"; }
+  let pool = data.cases;
+  const m = from.slice(0, 7);
+  if (m < todayStr().slice(0, 7)) {
+    if (!archiveCache[m]) {
+      archiveCache[m] = { cases: [] };
+      fetch("/api/archive?month=" + m).then((r) => r.json()).then((j) => { archiveCache[m] = j; render(); }).catch(() => {});
+    }
+    const ids = new Set(pool.map((c) => c.id));
+    pool = pool.concat(archiveCache[m].cases.filter((c) => !ids.has(c.id)).map((c) => ({ ...c, archived: true })));
+  }
+  const list = pool.filter((c) => c.date >= from && c.date <= to && matches(c));
+  const unscheduled = data.cases.filter((c) => !c.date && c.stage !== "filed" && matches(c));
+  $("toolbar").innerHTML = `
+    <div class="datebox">
+      <select id="schedMode"><option value="week" ${sched.mode === "week" ? "selected" : ""}>주간</option><option value="month" ${sched.mode === "month" ? "selected" : ""}>월간</option></select>
+      ${sched.mode === "week"
+        ? `<button class="btn small" data-week="-1">◀</button><span class="label">${dayLabel(from).replace(/ \(.\)/, "")} ~ ${dayLabel(to).replace(/ \(.\)/, "")}</span><button class="btn small" data-week="1">▶</button><button class="btn small" data-week="0">이번 주</button>`
+        : `<input type="month" id="schedMonth" value="${sched.month}">`}
+    </div>
+    <span class="chip">${list.length}건</span>${m < todayStr().slice(0, 7) ? `<span class="chip">지난달 보관 자료 · 보기 전용</span>` : ""}
+    <span class="hspace"></span>${filterControls()}`;
+  const groups = {};
+  list.forEach((c) => (groups[c.date] ||= []).push(c));
+  const table = (rows, withSeq = true) => `<table><thead><tr>${withSeq ? "<th>순번</th>" : ""}<th>시간</th><th>의뢰인</th><th>사건명</th><th>등기권리자</th><th>등기의무자</th>
+    <th>물건지 주소</th><th>등기소</th><th>수임자</th><th>내근</th><th>말소</th><th>비고</th><th>단계</th></tr></thead><tbody>${rows.map((c, i) => {
+      const its = c.items?.length ? c.items : [{}];
+      const lines = (k) => its.map((x) => `<div class="line">${esc(x[k]) || "&nbsp;"}</div>`).join("");
+      return `<tr ${c.archived ? 'data-archived="1" title="지난달 보관 사건 (보기 전용)"' : `data-id="${c.id}"`}>${withSeq ? `<td class="c">${i + 1}</td>` : ""}<td>${esc(c.time)}</td><td><b>${esc(c.client)}</b></td>
+        <td>${lines("kind")}</td><td>${lines("holder")}</td><td>${lines("obligor")}</td><td class="addr">${esc(c.address)}</td>
+        <td>${esc(c.registry)}</td><td>${esc(c.sales)}</td><td>${esc(c.inside)}</td><td>${esc(c.cancel)}</td><td>${esc(c.note)}</td><td>${stageHTML(c.stage)}</td></tr>`;
+    }).join("")}</tbody></table>`;
+  let html = "";
+  if (unscheduled.length) html += `<div class="day"><div class="day-head" style="background:#fff4e5">일정 미정 사건카드<span class="meta">${unscheduled.length}건 · 진행일을 넣어 주세요</span></div>${table(unscheduled, false)}</div>`;
+  const dates = Object.keys(groups).sort();
+  html += dates.map((d) => {
+    const rows = groups[d].sort(byTime);
+    const filed = rows.filter((c) => c.stage === "filed").length;
+    return `<div class="day"><div class="day-head ${d === todayStr() ? "today" : ""}">${dayLabel(d)}${d === todayStr() ? " · 오늘" : ""}
+      <span class="meta">${rows.length}건 · 접수완료 ${filed}</span><span class="hspace"></span>
+      <button class="btn small" data-new-on="${d}">+ 이 날 사건 등록</button></div>${table(rows)}</div>`;
+  }).join("");
+  $("main").innerHTML = html || `<div class="empty" style="padding:30px;text-align:center">이 기간에 사건이 없어요.</div>`;
+}
+
+function renderFiling() {
+  const today = todayStr();
+  const waiting = data.cases.filter((c) => c.stage === "ready" && matches(c)).sort((a, b) =>
+    (a.date || "").localeCompare(b.date || "") || (a.registry || "").localeCompare(b.registry || "") || byTime(a, b));
+  const paid = data.cases.filter((c) => c.stage === "paid" && c.date <= today && matches(c)).sort(byTime);
+  const done = data.cases.filter((c) => c.stage === "filed" && c.date === today && matches(c))
+    .sort((a, b) => (b.history?.at(-1)?.at || "").localeCompare(a.history?.at(-1)?.at || ""));
+  const left = deadlineMin() - nowMin();
+  $("toolbar").innerHTML = `<b style="font-size:16px">접수 처리</b>
+    <span class="chip purple">접수 대기 ${waiting.length}</span><span class="chip">최종서류 작성 중 ${paid.length}</span><span class="chip">오늘 접수완료 ${done.length}</span>
+    ${left > 0 ? `<span class="chip ${left <= 90 ? "orange" : ""}">마감까지 ${Math.floor(left / 60)}시간 ${left % 60}분</span>` : `<span class="chip red">등기소 마감됨</span>`}
+    <span class="hspace"></span>${filterControls()}`;
+  const groups = {};
+  waiting.forEach((c) => (groups[c.registry || "등기소 미정"] ||= []).push(c));
+  const row = (c, mode) => `<div class="rrow"><div class="main" data-open="${c.id}"><b>${esc(c.client)}</b> <span style="color:var(--sub)">${esc(c.time)}</span>
+      ${c.date !== today ? `<span class="chip red" style="padding:1px 7px;font-size:11px">${esc(c.date)}</span>` : ""}
+      <div class="sub">${[(c.items || []).map((i) => i.kind).filter(Boolean).join("·"), c.address, "내근 " + (c.inside || "-")].filter(Boolean).map(esc).join(" · ")}</div></div>
+      ${mode === "wait" ? `<input placeholder="접수번호" data-rno="${c.id}" ${canFile() ? "" : "disabled"}>
+        <button class="btn primary small" data-file="${c.id}" ${canFile() ? "" : "disabled"}>접수완료</button>`
+      : mode === "done" ? `<span style="font-size:13px">${esc(c.receiptNo) || ""}</span><span style="font-size:12px;color:var(--sub)">${esc(c.history?.at(-1)?.at?.slice(11, 16) || "")}</span>
+        <button class="btn small" data-unfile="${c.id}" ${canFile() ? "" : "disabled"}>되돌리기</button>`
+      : `<span class="tag inside">${esc(c.inside) || "내근 미정"}</span>`}</div>`;
+  $("main").innerHTML = (canFile() ? "" : `<div class="notice">접수완료 처리는 <b>접수사무원</b>만 할 수 있어요. 오른쪽 위 '내 정보'에서 역할을 확인하세요.</div>`) +
+    `<div class="grid2"><div class="panel"><h3>접수 대기 <span class="chip purple">${waiting.length}</span></h3>
+      ${Object.keys(groups).sort().map((g) => `<h4>${esc(g)} · ${groups[g].length}건</h4>${groups[g].map((c) => row(c, "wait")).join("")}`).join("") || `<div class="empty" style="padding:14px">접수 대기 중인 사건이 없어요.</div>`}
+    </div><div>
+      <div class="panel" style="margin-bottom:14px"><h3>최종서류 작성 중 (잔금완료)</h3>${paid.map((c) => row(c, "paid")).join("") || `<div class="empty" style="padding:14px">없음</div>`}</div>
+      <div class="panel"><h3>오늘 접수완료</h3>${done.map((c) => row(c, "done")).join("") || `<div class="empty" style="padding:14px">아직 없음</div>`}</div>
+    </div></div>`;
+}
+
+/* ---------- 사건 창 ---------- */
+function itemRow(it = {}) {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td style="width:22%"><input data-k="kind" list="dlKind" placeholder="사건명" value="${esc(it.kind)}"></td>
+    <td><input data-k="holder" placeholder="등기권리자" value="${esc(it.holder)}"></td>
+    <td><input data-k="obligor" placeholder="등기의무자" value="${esc(it.obligor)}"></td>
+    <td style="width:30px"><button type="button" class="x" title="빼기">✕</button></td>`;
+  tr.querySelector(".x").onclick = () => tr.remove();
+  return tr;
+}
+function openCase(c, preset = {}) {
+  editing = c || null;
+  const v = c || { date: preset.date ?? day, stage: "card", items: [{ kind: "이전" }], inside: role === "inside" ? me : "" };
+  $("cTitle").textContent = c ? "사건 수정" : "사건 등록";
+  $("cStageNow").innerHTML = c ? stageHTML(c.stage) : "";
+  $("cStage").innerHTML = STAGES.map((s) => `<option value="${s.key}" ${s.key === "filed" && !canFile() ? "disabled" : ""}>${s.name}</option>`).join("");
+  $("cStage").value = v.stage;
+  $("cStage").disabled = v.stage === "filed" && !canFile();
+  const set = { cDate: "date", cTime: "time", cClient: "client", cAddress: "address", cRegistry: "registry",
+                cSales: "sales", cInside: "inside", cCancel: "cancel", cNote: "note", cReceipt: "receiptNo" };
+  for (const [id, k] of Object.entries(set)) $(id).value = v[k] || "";
+  $("cItems").innerHTML = "";
+  (v.items?.length ? v.items : [{}]).forEach((it) => $("cItems").appendChild(itemRow(it)));
+  $("cDelete").style.display = c ? "" : "none";
+  $("cInfo").textContent = c?.updatedAt ? `마지막 수정 ${c.updatedAt.slice(5, 16).replace("T", " ")}${c.updatedBy ? " · " + c.updatedBy : ""}${c.source ? " · 엑셀(" + c.source + ")" : ""}` : "";
+  $("cHistory").innerHTML = c?.history?.length ? "<b>진행 기록</b>" + c.history.slice().reverse().map((h) =>
+    `<div>${esc(h.at.slice(5, 16).replace("T", " "))} · ${esc(STAGES[SIDX[h.stage]]?.name || h.stage)}${h.by ? " · " + esc(h.by) : ""}</div>`).join("") : "";
+  $("caseModal").classList.add("show");
+  setTimeout(() => (c ? null : $("cClient").focus()), 30);
+}
+$("cAddItem").onclick = () => $("cItems").appendChild(itemRow());
+$("caseForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const items = [...$("cItems").querySelectorAll("tr")].map((tr) =>
+    Object.fromEntries([...tr.querySelectorAll("input")].map((i) => [i.dataset.k, i.value])));
+  const body = { date: $("cDate").value, time: $("cTime").value, client: $("cClient").value, address: $("cAddress").value,
+    registry: $("cRegistry").value, sales: $("cSales").value, inside: $("cInside").value, cancel: $("cCancel").value,
+    note: $("cNote").value, receiptNo: $("cReceipt").value, items, stage: $("cStage").value, by: me, role };
+  try {
+    if (editing) await save(editing, body); else await api("POST", "/api/cases", body);
+    closeModals();
+  } catch (err) { toast(err.message); if (editing && /수정했어요|삭제했어요/.test(err.message)) closeModals(); }
+});
+$("cDelete").onclick = async () => {
+  if (!editing || !confirm(`'${editing.client}' 사건을 삭제할까요?`)) return;
+  try { await api("DELETE", `/api/cases/${editing.id}?role=${role}`); closeModals(); } catch (err) { toast(err.message); }
+};
+
+/* ---------- 설정 창 ---------- */
+function openSettings() {
+  $("sName").value = me;
+  document.querySelectorAll('#sRoles input').forEach((r) => (r.checked = r.value === role));
+  $("sSales").value = data.staff.sales.join(", ");
+  $("sInside").value = data.staff.inside.join(", ");
+  $("sClerk").value = data.staff.clerk.join(", ");
+  $("sDeadline").value = data.settings.deadline || "18:00";
+  $("sMonth").value = todayStr().slice(0, 7);
+  $("sImportResult").textContent = "";
+  $("setModal").classList.add("show");
+}
+const splitNames = (s) => s.split(/[,\n、]/).map((x) => x.trim()).filter(Boolean);
+$("sSave").onclick = async () => {
+  me = $("sName").value.trim();
+  role = document.querySelector('#sRoles input:checked')?.value || "";
+  localStorage.setItem("cb.me", me); localStorage.setItem("cb.role", role);
+  try {
+    await api("POST", "/api/staff", { staff: { sales: splitNames($("sSales").value), inside: splitNames($("sInside").value), clerk: splitNames($("sClerk").value) }, deadline: $("sDeadline").value, by: me });
+    closeModals(); render();
+  } catch (err) { toast(err.message); }
+};
+$("sImport").onclick = async () => {
+  const f = $("sFile").files[0];
+  if (!f) return toast("불러올 엑셀 파일을 먼저 고르세요.");
+  $("sImportResult").textContent = "불러오는 중…";
+  try {
+    const res = await fetch("/api/import?by=" + encodeURIComponent(me), { method: "POST", body: await f.arrayBuffer() });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error);
+    apply(json);
+    $("sImportResult").innerHTML = `<b>${json.added}건</b>을 불러왔어요.${json.skipped ? ` 이미 있는 ${json.skipped}건은 건너뛰었어요.` : ""}${json.old ? ` 지난달 이전 ${json.old}건은 제외했어요.` : ""}`;
+  } catch (err) { $("sImportResult").textContent = "실패: " + (err.message || "불러오지 못했어요."); }
+};
+$("sExport").onclick = () => { location.href = "/api/export.csv?month=" + $("sMonth").value; };
+
+/* ---------- 이벤트 ---------- */
+function closeModals() { document.querySelectorAll(".modal-bg").forEach((m) => m.classList.remove("show")); editing = null; }
+document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = closeModals));
+document.querySelectorAll(".modal-bg").forEach((bg) => bg.addEventListener("mousedown", (e) => { if (e.target === bg) closeModals(); }));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModals(); });
+
+$("nav").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  view = b.dataset.view; localStorage.setItem("cb.view", view); render();
+});
+$("btnNew").onclick = () => openCase(null);
+$("btnMe").onclick = openSettings;
+
+$("toolbar").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-day]");
+  if (d) { day = +d.dataset.day === 0 ? todayStr() : addDays(day, +d.dataset.day); render(); return; }
+  const w = e.target.closest("[data-week]");
+  if (w) { day = +w.dataset.week === 0 ? todayStr() : addDays(day, 7 * +w.dataset.week); render(); }
+});
+$("toolbar").addEventListener("change", (e) => {
+  if (e.target.id === "dayPick" && e.target.value) { day = e.target.value; render(); }
+  if (e.target.id === "schedMode") { sched.mode = e.target.value; render(); }
+  if (e.target.id === "schedMonth" && e.target.value) { sched.month = e.target.value; render(); }
+  if (e.target.dataset.f && e.target.tagName === "SELECT") { filt[e.target.dataset.f] = e.target.value; render(); }
+});
+$("toolbar").addEventListener("input", (e) => {
+  if (e.target.dataset.f === "q") {
+    filt.q = e.target.value; const pos = e.target.selectionStart; render();
+    const q = document.querySelector('[data-f="q"]'); q.focus(); q.setSelectionRange(pos, pos);
+  }
+});
+
+$("main").addEventListener("click", async (e) => {
+  const find = (id) => data.cases.find((c) => c.id === id);
+  const nx = e.target.closest("[data-next]");
+  if (nx) {
+    const c = find(nx.dataset.next), next = STAGES[SIDX[c.stage] + 1];
+    try { await save(c, { stage: next.key, ...(next.key === "drafting" && !c.inside && role === "inside" ? { inside: me } : {}) }); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const fl = e.target.closest("[data-file]");
+  if (fl) {
+    const c = find(fl.dataset.file), rno = document.querySelector(`[data-rno="${c.id}"]`)?.value.trim();
+    try { await save(c, { stage: "filed", ...(rno ? { receiptNo: rno } : {}) }); toast(`'${c.client}' 접수완료`); } catch (err) { toast(err.message); }
+    return;
+  }
+  const uf = e.target.closest("[data-unfile]");
+  if (uf) { const c = find(uf.dataset.unfile); try { await save(c, { stage: "ready" }); } catch (err) { toast(err.message); } return; }
+  const nw = e.target.closest("[data-new-on]");
+  if (nw) { openCase(null, { date: nw.dataset.newOn }); return; }
+  const open = e.target.closest("[data-open], .card, tr[data-id]");
+  if (open) openCase(find(open.dataset.open || open.dataset.id));
+});
+
+/* 카드 끌어서 단계 옮기기 */
+let dragId = null;
+document.addEventListener("dragstart", (e) => { const c = e.target.closest?.(".card"); if (!c) return; dragId = c.dataset.id; c.classList.add("dragging"); });
+document.addEventListener("dragend", () => { dragId = null; document.querySelectorAll(".dragging,.drop").forEach((el) => el.classList.remove("dragging", "drop")); });
+document.addEventListener("dragover", (e) => {
+  const col = e.target.closest?.(".col"); if (!col || !dragId) return;
+  e.preventDefault(); document.querySelectorAll(".drop").forEach((el) => el !== col && el.classList.remove("drop")); col.classList.add("drop");
+});
+document.addEventListener("drop", async (e) => {
+  const col = e.target.closest?.(".col"); if (!col || !dragId) return;
+  e.preventDefault();
+  const c = data.cases.find((x) => x.id === dragId);
+  if (!c || c.stage === col.dataset.stage) return;
+  try { await save(c, { stage: col.dataset.stage }); } catch (err) { toast(err.message); }
+});
+
+poll().then(() => { if (!me || !role) openSettings(); });
+setInterval(poll, 4000);
+setInterval(() => { if (!document.querySelector(".modal-bg.show") && document.activeElement?.dataset?.f !== "q") render(); }, 60000);
+</script>
+</body>
+</html>
