@@ -667,6 +667,15 @@ document.addEventListener("drop", async (e) => {
   try { await save(c, { stage: col.dataset.stage }); } catch (err) { toast(err.message); }
 });
 
+if (location.protocol === "file:") {
+  document.body.innerHTML = `<div style="max-width:620px;margin:12vh auto;background:#fff;border:2px solid #d23c3c;border-radius:14px;padding:28px 32px;line-height:1.7;font-size:16px">
+    <h2 style="margin:0 0 12px;color:#d23c3c">이 파일을 직접 열면 안 돼요</h2>
+    지금은 <b>index.html</b> 파일을 바로 열어서 저장·불러오기가 되지 않아요.<br><br>
+    1. 이 창을 닫고, 같은 폴더의 <b>사건현황판_켜기.bat</b>를 더블클릭하세요.<br>
+    2. 검은 창에 '사건 현황판이 켜졌습니다'가 나오면 인터넷 창 주소칸에 <b>localhost:8080</b> 을 입력하세요.<br>
+    3. 다른 컴퓨터에서는 검은 창에 나온 <b>http://192.168…:8080</b> 주소로 접속하세요.</div>`;
+  throw new Error("file:// 로 열림");
+}
 poll().then(() => { if (!me || !role) openSettings(); });
 setInterval(poll, 4000);
 setInterval(() => { if (!document.querySelector(".modal-bg.show") && document.activeElement?.dataset?.f !== "q") render(); }, 60000);
